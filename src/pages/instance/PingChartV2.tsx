@@ -11,9 +11,10 @@ import {
 import { LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts";
 import { cutPeakValues, interpolateNullsLinear } from "@/utils/RecordHelper";
 import Tips from "@/components/ui/tips";
-import { Eye, EyeOff, Radio } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, Radio } from "lucide-react";
 import { getPingRecords } from "@/api/connect";
 import { buildTimeRanges } from "@/utils/timeRanges";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface PingRecord {
   client: string;
@@ -204,7 +205,9 @@ const PingChart = ({ uuid }: { uuid: string }) => {
   // 时间格式化
   const timeFormatter = (value: any, index: number) => {
     if (!chartData.length) return "";
-    if (index === 0 || index === chartData.length - 1) {
+    const firstTime = chartData[0]?.time;
+    const lastTime = chartData[chartData.length - 1]?.time;
+    if (index === 0 || value === firstTime || value === lastTime) {
       if (hours < 24) {
         // Use hours for conditional formatting
         return new Date(value).toLocaleTimeString([], {
@@ -277,6 +280,15 @@ const PingChart = ({ uuid }: { uuid: string }) => {
   }, [remoteData, tasks]);
 
   const [hiddenLines, setHiddenLines] = useState<Record<string, boolean>>({});
+  const isMobile = useIsMobile();
+  const [targetsExpanded, setTargetsExpanded] = useState(false);
+
+  const defaultVisibleCount = isMobile ? 6 : 12;
+  const hasMoreTargets = latestValues.length > defaultVisibleCount;
+  const visibleTargets =
+    targetsExpanded || !hasMoreTargets
+      ? latestValues
+      : latestValues.slice(0, defaultVisibleCount);
 
   const toggleLine = useCallback((id: number) => {
     const key = String(id);
@@ -294,9 +306,40 @@ const PingChart = ({ uuid }: { uuid: string }) => {
 
   return (
     <div className="w-full flex flex-col gap-4">
-      {/* 顶部控制栏：时间范围选择 */}
-      <div className="w-full overflow-x-auto px-1">
-        <div className="w-max mx-auto">
+      {/* 顶部控制栏：移动端自动换行药丸按钮组，桌面端保持 SegmentedControl */}
+      <div className="w-full">
+        <div
+          className="flex md:hidden flex-wrap justify-center gap-1.5 w-full"
+          role="group"
+          aria-label="Ping time range"
+        >
+          {avaliableView.map((v) => {
+            const isActive = view === v.label;
+            return (
+              <button
+                key={v.label}
+                type="button"
+                aria-pressed={isActive}
+                data-active={isActive ? "true" : "false"}
+                onClick={() => {
+                  setView(v.label);
+                  if (v.hours !== undefined) {
+                    setHours(v.hours);
+                  }
+                }}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors border cursor-pointer capitalize ${
+                  isActive
+                    ? "bg-accent-a3 text-accent-11 border-accent-a6"
+                    : "bg-gray-a2 text-gray-11 border-gray-a4 hover:bg-gray-a3"
+                }`}
+              >
+                {v.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:flex justify-center w-full">
           <SegmentedControl.Root
             value={view}
             onValueChange={(newView) => {
@@ -333,278 +376,321 @@ const PingChart = ({ uuid }: { uuid: string }) => {
         </div>
       )}
 
-      {!loading && !error && latestValues.length > 0 && (
-        <div className="w-full rounded-2xl border border-gray-a4 bg-panel-solid p-4 md:p-5 shadow-xs flex flex-col gap-4">
-          {/* Header of targets section */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-a3">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-accent-a2 text-accent-9 flex items-center justify-center">
-                <Radio size={16} />
-              </div>
-              <span className="font-bold text-sm text-gray-12">
-                {t("nodeCard.ping", { defaultValue: "测速节点监控" })}
-              </span>
-              <Badge color="blue" variant="soft" size="1">
-                {tasks.length} {t("chart.targets", { defaultValue: "目标" })}
-              </Badge>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {/* 削峰平滑 */}
+      {!loading && !error && (latestValues.length > 0 || chartData.length > 0) && (
+        <div className="flex flex-col gap-4 w-full">
+          {/* Header of targets & chart controls */}
+          {latestValues.length > 0 && (
+            <div className="w-full rounded-2xl border border-gray-a4 bg-panel-solid px-4 py-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Switch
-                  id="cut-peak"
-                  checked={cutPeak}
-                  onCheckedChange={setCutPeak}
-                  size="1"
-                />
-                <label
-                  htmlFor="cut-peak"
-                  className="text-xs font-medium text-gray-11 flex items-center gap-1 cursor-pointer select-none"
-                >
-                  {t("chart.cutPeak")}
-                  <Tips size="14">
-                    <span dangerouslySetInnerHTML={{ __html: t("chart.cutPeak_tips") }} />
-                  </Tips>
-                </label>
+                <div className="p-1.5 rounded-lg bg-accent-a2 text-accent-9 flex items-center justify-center">
+                  <Radio size={16} />
+                </div>
+                <span className="font-bold text-sm text-gray-12">
+                  {t("nodeCard.ping", { defaultValue: "测速节点监控" })}
+                </span>
+                <Badge color="blue" variant="soft" size="1">
+                  {tasks.length} {t("chart.targets", { defaultValue: "目标" })}
+                </Badge>
               </div>
 
-              {/* 全部显示 / 全部隐藏 */}
-              <Button
-                variant="soft"
-                size="1"
-                onClick={toggleAllLines}
-                className="flex items-center gap-1.5 text-xs font-medium cursor-pointer"
-              >
-                {tasks.every((task) => hiddenLines[String(task.id)]) ? (
-                  <>
-                    <Eye size={13} />
-                    <span>{t("chart.showAll")}</span>
-                  </>
-                ) : (
-                  <>
-                    <EyeOff size={13} />
-                    <span>{t("chart.hideAll")}</span>
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-
-          {/* Metric Targets Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 w-full">
-            {latestValues.map((task) => {
-              const isHidden = !!hiddenLines[String(task.id)];
-              const latencyColor =
-                task.value === null
-                  ? "text-gray-9"
-                  : task.value < 80
-                  ? "text-green-11"
-                  : task.value < 180
-                  ? "text-amber-11"
-                  : "text-red-11";
-
-              return (
-                <div
-                  key={task.id}
-                  onClick={() => toggleLine(task.id)}
-                  className={`group relative p-2.5 rounded-xl border transition-all duration-200 cursor-pointer select-none flex flex-col justify-between gap-2 ${
-                    isHidden
-                      ? "opacity-45 bg-gray-a2 border-gray-a3 hover:opacity-75"
-                      : "bg-gray-a2 hover:bg-gray-a3 border-gray-a4 hover:border-accent-7 hover:shadow-xs"
-                  }`}
-                  style={{
-                    borderLeftWidth: "3px",
-                    borderLeftColor: isHidden ? "var(--gray-7)" : task.color,
-                  }}
-                  title={isHidden ? t("chart.click_to_show", { defaultValue: "点击显示此折线" }) : t("chart.click_to_hide", { defaultValue: "点击隐藏此折线" })}
-                >
-                  <div className="flex items-center justify-between gap-1.5 min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{
-                          backgroundColor: isHidden ? "var(--gray-8)" : task.color,
-                          boxShadow: !isHidden ? `0 0 6px ${task.color}90` : "none",
-                        }}
-                      />
-                      <span className={`font-semibold text-xs truncate ${isHidden ? "line-through text-gray-9" : "text-gray-12"}`}>
-                        {task.name}
-                      </span>
-                    </div>
-
-                    <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                      <Tips size="13" color="gray">
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                          {typeof task.min === "number" && (
-                            <>
-                              <span className="text-gray-10">{t("chart.min")}</span>
-                              <span className="font-mono text-right">{Math.round(task.min)} ms</span>
-                            </>
-                          )}
-                          {typeof task.max === "number" && (
-                            <>
-                              <span className="text-gray-10">{t("chart.max")}</span>
-                              <span className="font-mono text-right">{Math.round(task.max)} ms</span>
-                            </>
-                          )}
-                          {typeof task.avg === "number" && (
-                            <>
-                              <span className="text-gray-10">{t("chart.avg")}</span>
-                              <span className="font-mono text-right">{Math.round(task.avg)} ms</span>
-                            </>
-                          )}
-                          {typeof task.latest === "number" && (
-                            <>
-                              <span className="text-gray-10">{t("chart.latest")}</span>
-                              <span className="font-mono text-right">{Math.round(task.latest)} ms</span>
-                            </>
-                          )}
-                          {typeof task.p50 === "number" && (
-                            <>
-                              <span className="text-gray-10">P50</span>
-                              <span className="font-mono text-right">{Math.round(task.p50)} ms</span>
-                            </>
-                          )}
-                          {typeof task.p99 === "number" && (
-                            <>
-                              <span className="text-gray-10">P99</span>
-                              <span className="font-mono text-right">{Math.round(task.p99)} ms</span>
-                            </>
-                          )}
-                          {typeof task.p99_p50_ratio === "number" && (
-                            <>
-                              <span className="text-gray-10">{t("chart.volatility")}</span>
-                              <span className="font-mono text-right">{task.p99_p50_ratio.toFixed(2)}</span>
-                            </>
-                          )}
-                          {typeof task.loss === "number" && (
-                            <>
-                              <span className="text-gray-10">{t("chart.lossRate")}</span>
-                              <span className="font-mono text-right">{Number(task.loss).toFixed(1)}%</span>
-                            </>
-                          )}
-                          {typeof task.interval === "number" && (
-                            <>
-                              <span className="text-gray-10">{t("chart.interval")}</span>
-                              <span className="font-mono text-right">{task.interval}s</span>
-                            </>
-                          )}
-                          {task.type && (
-                            <>
-                              <span className="text-gray-10">{t("chart.type")}</span>
-                              <span className="font-mono uppercase text-right">{task.type}</span>
-                            </>
-                          )}
-                          {typeof task.total === "number" && (
-                            <>
-                              <span className="text-gray-10">{t("chart.total")}</span>
-                              <span className="font-mono text-right">{task.total}</span>
-                            </>
-                          )}
-                        </div>
-                      </Tips>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-a3">
-                    <div className="flex items-baseline gap-1 font-mono">
-                      <span className={`font-bold text-sm ${latencyColor}`}>
-                        {task.value !== null ? Math.round(task.value) : "-"}
-                      </span>
-                      {task.value !== null && <span className="text-[10px] text-gray-9">ms</span>}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                      {typeof task.loss === "number" && (
-                        <Badge
-                          size="1"
-                          color={task.loss > 0 ? "red" : "green"}
-                          variant="soft"
-                          className="text-[10px] px-1 py-0"
-                        >
-                          {Number(task.loss).toFixed(1)}%
-                        </Badge>
-                      )}
-                      {typeof task.p99_p50_ratio === "number" && (
-                        <span
-                          className="text-[10px] text-gray-10 font-mono bg-gray-a3 px-1 py-0.5 rounded"
-                          title="P99/P50 波动率"
-                        >
-                          ~{task.p99_p50_ratio.toFixed(1)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+              <div className="flex items-center gap-3">
+                {/* 削峰平滑 */}
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="cut-peak"
+                    checked={cutPeak}
+                    onCheckedChange={setCutPeak}
+                    size="1"
+                  />
+                  <label
+                    htmlFor="cut-peak"
+                    className="text-xs font-medium text-gray-11 flex items-center gap-1 cursor-pointer select-none"
+                  >
+                    {t("chart.cutPeak")}
+                    <Tips size="14">
+                      <span dangerouslySetInnerHTML={{ __html: t("chart.cutPeak_tips") }} />
+                    </Tips>
+                  </label>
                 </div>
-              );
-            })}
+
+                {/* 全部显示 / 全部隐藏 */}
+                <Button
+                  variant="soft"
+                  size="1"
+                  onClick={toggleAllLines}
+                  className="flex items-center gap-1.5 text-xs font-medium cursor-pointer"
+                >
+                  {tasks.every((task) => hiddenLines[String(task.id)]) ? (
+                    <>
+                      <Eye size={13} />
+                      <span>{t("chart.showAll")}</span>
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff size={13} />
+                      <span>{t("chart.hideAll")}</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* 移动端图表优先置于上方，桌面端保留目标卡在上、图表在下 */}
+          <div className="flex flex-col gap-4 w-full">
+            {/* Line Chart Card */}
+            <div className="order-1 md:order-2 w-full rounded-2xl border border-gray-a4 bg-panel-solid p-3 sm:p-4 md:p-5 shadow-xs">
+              {chartData.length === 0 ? (
+                <div className="w-full h-48 flex items-center justify-center text-gray-9 text-sm">
+                  {t("common.none")}
+                </div>
+              ) : (
+                <ChartContainer config={chartConfig} className="w-full h-[260px] sm:h-[320px] md:h-[360px]">
+                  <LineChart
+                    data={chartData}
+                    accessibilityLayer
+                    margin={{ top: 10, right: 16, bottom: 4, left: 0 }}
+                  >
+                    <CartesianGrid vertical={false} stroke="var(--gray-a3)" strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="time"
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={timeFormatter}
+                      ticks={
+                        chartData.length > 1
+                          ? [chartData[0].time, chartData[chartData.length - 1].time]
+                          : chartData.length === 1
+                            ? [chartData[0].time]
+                            : undefined
+                      }
+                      padding={{ left: 10, right: 14 }}
+                      tickMargin={6}
+                      tick={{ fontSize: 11, fill: "var(--gray-9)" }}
+                      allowDuplicatedCategory={false}
+                    />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      unit=" ms"
+                      allowDecimals={false}
+                      orientation="left"
+                      type="number"
+                      tick={{ fontSize: 11, fill: "var(--gray-9)" }}
+                      width={48}
+                    />
+                    <ChartTooltip
+                      cursor={{ stroke: "var(--gray-a6)", strokeWidth: 1, strokeDasharray: "3 3" }}
+                      formatter={(v: any) => `${Math.round(v)} ms`}
+                      content={
+                        <ChartTooltipContent
+                          labelFormatter={lableFormatter}
+                          indicator="dot"
+                        />
+                      }
+                    />
+                    {tasks.map((task, idx) => (
+                      <Line
+                        key={task.id}
+                        dataKey={String(task.id)}
+                        name={task.name}
+                        stroke={colors[idx % colors.length]}
+                        dot={false}
+                        isAnimationActive={false}
+                        strokeWidth={2}
+                        connectNulls={false}
+                        type={cutPeak ? "basis" : "linear"}
+                        hide={!!hiddenLines[String(task.id)]}
+                      />
+                    ))}
+                  </LineChart>
+                </ChartContainer>
+              )}
+            </div>
+
+            {/* Metric Targets Cards Grid */}
+            {latestValues.length > 0 && (
+              <div className="order-2 md:order-1 w-full rounded-2xl border border-gray-a4 bg-panel-solid p-3 sm:p-4 md:p-5 shadow-xs flex flex-col gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-2.5 w-full">
+                  {visibleTargets.map((task) => {
+                    const isHidden = !!hiddenLines[String(task.id)];
+                    const latencyColor =
+                      task.value === null
+                        ? "text-gray-9"
+                        : task.value < 80
+                        ? "text-green-11"
+                        : task.value < 180
+                        ? "text-amber-11"
+                        : "text-red-11";
+
+                    return (
+                      <div
+                        key={task.id}
+                        onClick={() => toggleLine(task.id)}
+                        className={`group relative p-2 md:p-2.5 rounded-xl border transition-all duration-200 cursor-pointer select-none flex flex-col justify-between gap-1.5 md:gap-2 min-w-0 ${
+                          isHidden
+                            ? "opacity-45 bg-gray-a2 border-gray-a3 hover:opacity-75"
+                            : "bg-gray-a2 hover:bg-gray-a3 border-gray-a4 hover:border-accent-7 hover:shadow-xs"
+                        }`}
+                        style={{
+                          borderLeftWidth: "3px",
+                          borderLeftColor: isHidden ? "var(--gray-7)" : task.color,
+                        }}
+                        title={isHidden ? t("chart.click_to_show", { defaultValue: "点击显示此折线" }) : t("chart.click_to_hide", { defaultValue: "点击隐藏此折线" })}
+                      >
+                        <div className="flex items-center justify-between gap-1.5 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{
+                                backgroundColor: isHidden ? "var(--gray-8)" : task.color,
+                                boxShadow: !isHidden ? `0 0 6px ${task.color}90` : "none",
+                              }}
+                            />
+                            <span className={`font-semibold text-xs truncate ${isHidden ? "line-through text-gray-9" : "text-gray-12"}`}>
+                              {task.name}
+                            </span>
+                          </div>
+
+                          <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                            <Tips size="13" color="gray">
+                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                                {typeof task.min === "number" && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.min")}</span>
+                                    <span className="font-mono text-right">{Math.round(task.min)} ms</span>
+                                  </>
+                                )}
+                                {typeof task.max === "number" && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.max")}</span>
+                                    <span className="font-mono text-right">{Math.round(task.max)} ms</span>
+                                  </>
+                                )}
+                                {typeof task.avg === "number" && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.avg")}</span>
+                                    <span className="font-mono text-right">{Math.round(task.avg)} ms</span>
+                                  </>
+                                )}
+                                {typeof task.latest === "number" && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.latest")}</span>
+                                    <span className="font-mono text-right">{Math.round(task.latest)} ms</span>
+                                  </>
+                                )}
+                                {typeof task.p50 === "number" && (
+                                  <>
+                                    <span className="text-gray-10">P50</span>
+                                    <span className="font-mono text-right">{Math.round(task.p50)} ms</span>
+                                  </>
+                                )}
+                                {typeof task.p99 === "number" && (
+                                  <>
+                                    <span className="text-gray-10">P99</span>
+                                    <span className="font-mono text-right">{Math.round(task.p99)} ms</span>
+                                  </>
+                                )}
+                                {typeof task.p99_p50_ratio === "number" && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.volatility")}</span>
+                                    <span className="font-mono text-right">{task.p99_p50_ratio.toFixed(2)}</span>
+                                  </>
+                                )}
+                                {typeof task.loss === "number" && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.lossRate")}</span>
+                                    <span className="font-mono text-right">{Number(task.loss).toFixed(1)}%</span>
+                                  </>
+                                )}
+                                {typeof task.interval === "number" && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.interval")}</span>
+                                    <span className="font-mono text-right">{task.interval}s</span>
+                                  </>
+                                )}
+                                {task.type && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.type")}</span>
+                                    <span className="font-mono uppercase text-right">{task.type}</span>
+                                  </>
+                                )}
+                                {typeof task.total === "number" && (
+                                  <>
+                                    <span className="text-gray-10">{t("chart.total")}</span>
+                                    <span className="font-mono text-right">{task.total}</span>
+                                  </>
+                                )}
+                              </div>
+                            </Tips>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-gray-a3">
+                          <div className="flex items-baseline gap-0.5 font-mono min-w-0">
+                            <span className={`font-bold text-sm ${latencyColor}`}>
+                              {task.value !== null ? Math.round(task.value) : "-"}
+                            </span>
+                            {task.value !== null && <span className="text-[10px] text-gray-9">ms</span>}
+                          </div>
+
+                          <div className="flex items-center gap-1 justify-end shrink-0">
+                            {typeof task.loss === "number" && (
+                              <Badge
+                                size="1"
+                                color={task.loss > 0 ? "red" : "green"}
+                                variant="soft"
+                                className="text-[10px] px-1 py-0"
+                              >
+                                {Number(task.loss).toFixed(1)}%
+                              </Badge>
+                            )}
+                            {typeof task.p99_p50_ratio === "number" && (
+                              <span
+                                className="hidden sm:inline-block text-[10px] text-gray-10 font-mono bg-gray-a3 px-1 py-0.5 rounded"
+                                title="P99/P50 波动率"
+                              >
+                                ~{task.p99_p50_ratio.toFixed(1)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {hasMoreTargets && (
+                  <Button
+                    type="button"
+                    variant="soft"
+                    size="1"
+                    onClick={() => setTargetsExpanded((prev) => !prev)}
+                    className="w-full flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer"
+                  >
+                    {targetsExpanded ? (
+                      <>
+                        <ChevronUp size={14} />
+                        <span>{t("chart.collapseTargets", { defaultValue: "收起" })}</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown size={14} />
+                        <span>
+                          {t("chart.expandTargets", {
+                            defaultValue: `展开全部 (${latestValues.length})`,
+                            count: latestValues.length,
+                          })}
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
-
-      {/* Line Chart Card */}
-      <div className="w-full rounded-2xl border border-gray-a4 bg-panel-solid p-4 md:p-5 shadow-xs">
-        {chartData.length === 0 ? (
-          <div className="w-full h-48 flex items-center justify-center text-gray-9 text-sm">
-            {t("common.none")}
-          </div>
-        ) : (
-          <ChartContainer config={chartConfig} className="w-full h-[320px] md:h-[360px]">
-            <LineChart
-              data={chartData}
-              accessibilityLayer
-              margin={{ top: 10, right: 16, bottom: 10, left: 10 }}
-            >
-              <CartesianGrid vertical={false} stroke="var(--gray-a3)" strokeDasharray="3 3" />
-              <XAxis
-                dataKey="time"
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={timeFormatter}
-                interval="preserveStartEnd"
-                minTickGap={40}
-                tick={{ fontSize: 11, fill: "var(--gray-9)" }}
-                allowDuplicatedCategory={false}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                unit=" ms"
-                allowDecimals={false}
-                orientation="left"
-                type="number"
-                tick={{ fontSize: 11, fill: "var(--gray-9)" }}
-                width={50}
-              />
-              <ChartTooltip
-                cursor={{ stroke: "var(--gray-a6)", strokeWidth: 1, strokeDasharray: "3 3" }}
-                formatter={(v: any) => `${Math.round(v)} ms`}
-                content={
-                  <ChartTooltipContent
-                    labelFormatter={lableFormatter}
-                    indicator="dot"
-                  />
-                }
-              />
-              {tasks.map((task, idx) => (
-                <Line
-                  key={task.id}
-                  dataKey={String(task.id)}
-                  name={task.name}
-                  stroke={colors[idx % colors.length]}
-                  dot={false}
-                  isAnimationActive={false}
-                  strokeWidth={2}
-                  connectNulls={false}
-                  type={cutPeak ? "basis" : "linear"}
-                  hide={!!hiddenLines[String(task.id)]}
-                />
-              ))}
-            </LineChart>
-          </ChartContainer>
-        )}
-      </div>
     </div>
   );
 };

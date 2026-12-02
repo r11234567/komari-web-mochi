@@ -160,18 +160,18 @@ export const MobileDetailsCard: React.FC<MobileDetailsCardProps> = ({
 
             {hasTrafficLimit && (
               <div>
-                <Flex justify="between" align="center" mb="1">
+                <Flex justify="between" align="center" wrap="wrap" gap="1" mb="1">
                   <Flex align="center" gap="1">
                     <Text size="1">{t("nodeCard.trafficLimit")}</Text>
                     <Badge variant="surface" size="1">{getTrafficTypeDisplay(node.traffic_limit_type)}</Badge>
                   </Flex>
                   <Flex align="center" gap="1">
                     {trafficResetCountdown && (
-                      <Text size="1" color="gray" className="text-accent-9">
+                      <Text size="1" color="gray" className="text-accent-9 whitespace-nowrap">
                         {trafficResetCountdown}
                       </Text>
                     )}
-                    <Text size="1" color="gray">
+                    <Text size="1" color="gray" className="whitespace-nowrap">
                       {formatTrafficGB(trafficStats.usage)} / {formatTrafficGB(node.traffic_limit || 0)}
                     </Text>
                   </Flex>

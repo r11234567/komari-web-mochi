@@ -268,9 +268,9 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
           </div>
 
           {/* 磁盘使用率和总流量 */}
-          <div className="modern-metric-tile bg-accent-2/50 rounded-lg sm:rounded-xl p-2 sm:p-3 border border-accent-4 hover:bg-accent-3/50 min-w-0 flex flex-col gap-2 min-h-[9rem] sm:min-h-[10rem]">
+          <div className="modern-metric-tile bg-accent-2/50 rounded-lg sm:rounded-xl p-2.5 sm:p-3 border border-accent-4 hover:bg-accent-3/50 min-w-0 flex flex-col justify-between gap-2 min-h-[9rem] sm:min-h-[10rem]">
             {/* 磁盘使用率 */}
-            <div className="flex-1">
+            <div>
               <Flex justify="between" align="center" mb="1">
                 <Flex gap="1" align="center">
                   <HardDrive size={12} className="text-accent-10" />
@@ -289,13 +289,9 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
                   } as React.CSSProperties}
                 />
               </div>
-              <div className="mt-0.5 text-[10px] sm:text-xs whitespace-nowrap overflow-hidden">
-                <div className="transform origin-left scale-[0.75] sm:scale-100 inline-block">
-                  <Text size="1" color="gray">
-                    <span className="inline sm:hidden">{formatBytes(liveData.disk.used, true)}/{staticFormattedBytes.diskTotalCompact}</span>
-                    <span className="hidden sm:inline">{formatBytes(liveData.disk.used, false, 1)} / {staticFormattedBytes.diskTotal}</span>
-                  </Text>
-                </div>
+              <div className="mt-1 text-[10px] leading-tight sm:text-xs text-gray-11 truncate">
+                <span className="inline sm:hidden">{formatBytes(liveData.disk.used, true)}/{staticFormattedBytes.diskTotalCompact}</span>
+                <span className="hidden sm:inline">{formatBytes(liveData.disk.used, false, 1)} / {staticFormattedBytes.diskTotal}</span>
               </div>
             </div>
             
@@ -303,20 +299,20 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
             <div className="w-full h-[1px] bg-accent-4" />
             
             {/* 总流量 */}
-            <div className="flex-1 min-h-[4rem]">
-              <Flex justify="between" align="center" mb="1">
-                <Flex gap="1" align="center">
-                  <Activity size={12} className="text-accent-10" />
-                  <Text size="1" weight="medium" className="text-xs">Traffic</Text>
+            <div>
+              <Flex justify="between" align="center" mb="1" gap="1">
+                <Flex gap="1" align="center" className="min-w-0">
+                  <Activity size={12} className="text-accent-10 shrink-0" />
+                  <Text size="1" weight="medium" className="text-xs whitespace-nowrap">Traffic</Text>
                 </Flex>
-                <Flex align="center" gap="1">
+                <Flex align="center" gap="1" className="shrink-0">
                   {trafficResetCountdown && (
-                    <span className="text-[10px] text-accent-10 font-mono px-1 py-0 bg-accent-4/50 rounded">
+                    <span className="hidden sm:inline-block text-[10px] text-accent-10 font-mono px-1 py-0 bg-accent-4/50 rounded whitespace-nowrap shrink-0">
                       {trafficResetCountdown}
                     </span>
                   )}
                   {Number(basic.traffic_limit) > 0 && !forceShowTrafficText && basic.traffic_limit_type && (
-                    <Text size="1" weight="bold" style={{ 
+                    <Text size="1" weight="bold" className="whitespace-nowrap shrink-0" style={{ 
                       color: progressColors.traffic
                     }}>
                       {trafficPercentage.toFixed(1)}%
@@ -335,28 +331,36 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
                       } as React.CSSProperties}
                     />
                   </div>
-                  <div className="mt-0.5 text-[10px] sm:text-xs whitespace-nowrap overflow-hidden">
-                    <div className="transform origin-left scale-[0.75] sm:scale-100 inline-block">
-                      <Text size="1" color="gray">
-                        <span className="inline sm:hidden">
-                          {formatTrafficGB(trafficUsage, true)}/{staticFormattedBytes.trafficLimitCompact}
-                        </span>
-                        <span className="hidden sm:inline">
-                          {formatTrafficGB(trafficUsage, false, 1)} / {staticFormattedBytes.trafficLimit}
-                        </span>
-                      </Text>
-                    </div>
+                  <div className="mt-1 text-[10px] leading-tight sm:text-xs text-gray-11 truncate">
+                    <span className="inline sm:hidden">
+                      {formatTrafficGB(trafficUsage, true)}/{staticFormattedBytes.trafficLimitCompact}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatTrafficGB(trafficUsage, false, 1)} / {staticFormattedBytes.trafficLimit}
+                    </span>
                   </div>
+                  {trafficResetCountdown && (
+                    <div className="mt-1 sm:hidden leading-none">
+                      <span className="inline-flex items-center text-[10px] leading-none text-accent-10 font-mono px-1.5 py-0.5 bg-accent-4/50 rounded whitespace-nowrap">
+                        {trafficResetCountdown}
+                      </span>
+                    </div>
+                  )}
                 </>
               ) : (
-                <div className="mt-0.5 text-[10px] sm:text-xs whitespace-nowrap overflow-hidden">
-                  <div className="transform origin-left scale-[0.75] sm:scale-100 inline-block">
-                    <Text size="1" color="gray">
-                      <span className="inline sm:hidden">↑{formatTrafficGB(liveData.network.totalUp, true)} ↓{formatTrafficGB(liveData.network.totalDown, true)}</span>
-                      <span className="hidden sm:inline">↑ {formatTrafficGB(liveData.network.totalUp, false, 1)} ↓ {formatTrafficGB(liveData.network.totalDown, false, 1)}</span>
-                    </Text>
+                <>
+                  <div className="mt-1 text-[10px] leading-tight sm:text-xs text-gray-11 truncate">
+                    <span className="inline sm:hidden">↑{formatTrafficGB(liveData.network.totalUp, true)} ↓{formatTrafficGB(liveData.network.totalDown, true)}</span>
+                    <span className="hidden sm:inline">↑ {formatTrafficGB(liveData.network.totalUp, false, 1)} ↓ {formatTrafficGB(liveData.network.totalDown, false, 1)}</span>
                   </div>
-                </div>
+                  {trafficResetCountdown && (
+                    <div className="mt-1 sm:hidden leading-none">
+                      <span className="inline-flex items-center text-[10px] leading-none text-accent-10 font-mono px-1.5 py-0.5 bg-accent-4/50 rounded whitespace-nowrap">
+                        {trafficResetCountdown}
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>

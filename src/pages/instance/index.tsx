@@ -87,7 +87,7 @@ export default function InstancePage() {
             </div>
           </div>
 
-          <MobileDetailsCard node={node} liveData={liveNodeData} />
+          <MobileDetailsCard node={node} liveData={liveNodeData} isOnline={isOnline} />
 
           <div className="node-detail-chart-card node-detail-animate" style={{ ["--delay" as any]: "200ms" }}>
             <div className="node-detail-chart-header">

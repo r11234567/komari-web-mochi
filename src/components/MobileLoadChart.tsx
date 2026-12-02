@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Card, Flex, Text, SegmentedControl } from "@radix-ui/themes";
+import { Card, Flex, Text } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import { formatBytes } from "./Node";
 import {
@@ -290,48 +290,32 @@ export const MobileLoadChart: React.FC<MobileLoadChartProps> = ({
 
   return (
     <div className="mobile-chart-wrapper">
-      {/* 时间周期选择器 */}
+      {/* 时间周期选择器：移动端自动换行药丸按钮组，杜绝横向裁切 */}
       {memoizedAvailableView.length > 1 && (
-        <div className="w-full px-3 md:px-0 mb-2">
-          <div 
-            className="w-full overflow-x-auto md:overflow-x-visible pb-2 md:pb-0"
-            style={{
-              scrollbarWidth: "thin",
-              scrollbarColor: "var(--gray-a6) var(--gray-a3)",
-              WebkitOverflowScrolling: "touch",
-              maxWidth: "100%",
-            }}
-          >
-            <Flex justify="center" className="w-full min-w-max md:min-w-0">
-              <SegmentedControl.Root
-                radius="full"
-                value={hoursView}
-                onValueChange={setHoursView}
-                className="flex-shrink-0"
-                style={{ 
-                  transform: "scale(0.95)",
-                  transformOrigin: "center",
-                  height: "38px",
-                  minWidth: "fit-content"
-                }}
+        <div
+          className="w-full mb-3 flex flex-wrap justify-center gap-1.5"
+          role="group"
+          aria-label="Time range"
+        >
+          {memoizedAvailableView.map((view) => {
+            const isActive = hoursView === view.label;
+            return (
+              <button
+                key={view.label}
+                type="button"
+                aria-pressed={isActive}
+                data-active={isActive ? "true" : "false"}
+                onClick={() => setHoursView(view.label)}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors border cursor-pointer ${
+                  isActive
+                    ? "bg-accent-a3 text-accent-11 border-accent-a6"
+                    : "bg-gray-a2 text-gray-11 border-gray-a4 hover:bg-gray-a3"
+                }`}
               >
-                {memoizedAvailableView.map((view) => (
-                  <SegmentedControl.Item
-                    key={view.label}
-                    value={view.label}
-                    className="whitespace-nowrap px-3 py-1"
-                    style={{ 
-                      fontSize: "13px",
-                      minWidth: "70px",
-                      height: "100%"
-                    }}
-                  >
-                    {view.label === "real-time" ? t("common.real_time") : view.label}
-                  </SegmentedControl.Item>
-                ))}
-              </SegmentedControl.Root>
-            </Flex>
-          </div>
+                {view.label === "real-time" ? t("common.real_time") : view.label}
+              </button>
+            );
+          })}
         </div>
       )}
       

@@ -637,4 +637,8 @@
   .node-detail-toggle {
     align-self: center;
   }
+
+  .node-detail-chart-card {
+    padding: 12px;
+  }
 }
