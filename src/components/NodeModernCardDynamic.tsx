@@ -1,5 +1,4 @@
-import { formatTrafficGB } from "@/utils/trafficDisplay";
-import { formatTrafficResetTime } from "@/utils/trafficDisplay";
+import { formatTraffic, formatTrafficResetTime, trafficUnitFromLimitBytes } from "@/utils/trafficDisplay";
 import React, { useMemo } from "react";
 import { Card, Flex, Text } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
@@ -107,15 +106,16 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
   const trafficPercentage = trafficStats.percentage;
   const trafficUsage = trafficStats.usage;
 
+  const trafficUnit = trafficUnitFromLimitBytes(basic.traffic_limit);
   // 缓存静态的格式化值
   const staticFormattedBytes = useMemo(() => ({
     ramTotal: formatBytes(basic.mem_total, false, 1), // 桌面端保留1位小数
     ramTotalCompact: formatBytes(basic.mem_total, true),
     diskTotal: formatBytes(basic.disk_total, false, 1), // 桌面端保留1位小数
     diskTotalCompact: formatBytes(basic.disk_total, true),
-    trafficLimit: formatTrafficGB(basic.traffic_limit || 0), // 与校准页面统一为两位小数
-    trafficLimitCompact: formatTrafficGB(basic.traffic_limit || 0, true)
-  }), [basic.mem_total, basic.disk_total, basic.traffic_limit]);
+    trafficLimit: formatTraffic(basic.traffic_limit || 0, trafficUnit), // 与校准页面统一为两位小数
+    trafficLimitCompact: formatTraffic(basic.traffic_limit || 0, trafficUnit, true)
+  }), [basic.mem_total, basic.disk_total, basic.traffic_limit, trafficUnit]);
 
   // GPU 计算与自动检测
   const hasGpu = Boolean(
@@ -333,10 +333,10 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
                   </div>
                   <div className="mt-1 text-[10px] leading-tight sm:text-xs text-gray-11 truncate">
                     <span className="inline sm:hidden">
-                      {formatTrafficGB(trafficUsage, true)}/{staticFormattedBytes.trafficLimitCompact}
+                      {formatTraffic(trafficUsage, trafficUnit, true)}/{staticFormattedBytes.trafficLimitCompact}
                     </span>
                     <span className="hidden sm:inline">
-                      {formatTrafficGB(trafficUsage, false, 1)} / {staticFormattedBytes.trafficLimit}
+                      {formatTraffic(trafficUsage, trafficUnit, false, 1)} / {staticFormattedBytes.trafficLimit}
                     </span>
                   </div>
                   {trafficResetCountdown && (
@@ -350,8 +350,8 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
               ) : (
                 <>
                   <div className="mt-1 text-[10px] leading-tight sm:text-xs text-gray-11 truncate">
-                    <span className="inline sm:hidden">↑{formatTrafficGB(liveData.network.totalUp, true)} ↓{formatTrafficGB(liveData.network.totalDown, true)}</span>
-                    <span className="hidden sm:inline">↑ {formatTrafficGB(liveData.network.totalUp, false, 1)} ↓ {formatTrafficGB(liveData.network.totalDown, false, 1)}</span>
+                    <span className="inline sm:hidden">↑{formatTraffic(liveData.network.totalUp, trafficUnit, true)} ↓{formatTraffic(liveData.network.totalDown, trafficUnit, true)}</span>
+                    <span className="hidden sm:inline">↑ {formatTraffic(liveData.network.totalUp, trafficUnit, false, 1)} ↓ {formatTraffic(liveData.network.totalDown, trafficUnit, false, 1)}</span>
                   </div>
                   {trafficResetCountdown && (
                     <div className="mt-1 sm:hidden leading-none">

@@ -1,4 +1,4 @@
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic, trafficUnitFromLimitBytes } from "@/utils/trafficDisplay";
 import React, { useState } from "react";
 import {
   Table,
@@ -420,11 +420,11 @@ const NodeTable: React.FC<NodeTableProps> = ({ nodes, liveData }) => {
                           ).toFixed(0)}%
                         </label>
                         <label style={{ fontSize: '11px', color: 'var(--gray-10)' }}>
-                          ↑{formatTrafficGB(nodeData.network.totalUp)}
+                          ↑{formatTraffic(nodeData.network.totalUp, trafficUnitFromLimitBytes(node.traffic_limit))}
                         </label>
                       </Flex>
                     ) : (
-                      <label>↑{formatTrafficGB(nodeData.network.totalUp)}</label>
+                      <label>↑{formatTraffic(nodeData.network.totalUp, trafficUnitFromLimitBytes(node.traffic_limit))}</label>
                     )}
                   </TableCell>
                   <TableCell className="text-center min-w-[80px]">
@@ -445,14 +445,14 @@ const NodeTable: React.FC<NodeTableProps> = ({ nodes, liveData }) => {
                           })(),
                           fontWeight: 'bold'
                         }}>
-                          {formatTrafficGB(node.traffic_limit || 0)}
+                          {formatTraffic(node.traffic_limit || 0, trafficUnitFromLimitBytes(node.traffic_limit))}
                         </label>
                         <label style={{ fontSize: '11px', color: 'var(--gray-10)' }}>
-                          ↓{formatTrafficGB(nodeData.network.totalDown)}
+                          ↓{formatTraffic(nodeData.network.totalDown, trafficUnitFromLimitBytes(node.traffic_limit))}
                         </label>
                       </Flex>
                     ) : (
-                      <label>↓{formatTrafficGB(nodeData.network.totalDown)}</label>
+                      <label>↓{formatTraffic(nodeData.network.totalDown, trafficUnitFromLimitBytes(node.traffic_limit))}</label>
                     )}
                   </TableCell>
                 </TableRow>

@@ -1,4 +1,4 @@
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic, trafficUnitFromLimitBytes } from "@/utils/trafficDisplay";
 import { useTranslation } from "react-i18next";
 import { UpDownStack } from "./UpDownStack";
 import { useNodeList } from "@/contexts/NodeListContext";
@@ -18,6 +18,7 @@ export const DetailsGrid = ({ uuid, gap, align }: DetailsGridProps) => {
   const { nodeList } = useNodeList();
   const { live_data } = useLiveData();
   const node = nodeList?.find((n) => n.uuid === uuid);
+  const trafficUnit = trafficUnitFromLimitBytes(node?.traffic_limit);
 
   return (
     <div
@@ -68,12 +69,14 @@ export const DetailsGrid = ({ uuid, gap, align }: DetailsGridProps) => {
         align={align === "center"?"end":"start"}
         className="flex-[0_0_calc(50%-0.5rem)]"
         down={`↑
-          ${formatTrafficGB(
-          live_data?.data.data[uuid ?? ""]?.network.totalUp || 0
+          ${formatTraffic(
+          live_data?.data.data[uuid ?? ""]?.network.totalUp || 0,
+          trafficUnit
         )}
           ↓
-          ${formatTrafficGB(
-          live_data?.data.data[uuid ?? ""]?.network.totalDown || 0
+          ${formatTraffic(
+          live_data?.data.data[uuid ?? ""]?.network.totalDown || 0,
+          trafficUnit
         )}`}
       />
       <UpDownStack

@@ -1,4 +1,4 @@
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic, type TrafficUnit } from "@/utils/trafficDisplay";
 import React, { useEffect, useState } from "react";
 import { Card, Flex, Text, IconButton, Popover } from "@radix-ui/themes";
 import { Activity, Database, Globe, Network, Server, Settings, TrendingUp } from "lucide-react";
@@ -23,6 +23,7 @@ interface StatusBarProps {
   regionCount: number;
   uploadTotal: number;
   downloadTotal: number;
+  trafficUnit?: TrafficUnit;
   uploadSpeed: number;
   downloadSpeed: number;
   cpuCoresTotal: number;
@@ -46,6 +47,7 @@ const StatusBar: React.FC<StatusBarProps> = ({
   regionCount,
   uploadTotal,
   downloadTotal,
+  trafficUnit = "GB",
   uploadSpeed,
   downloadSpeed,
   cpuCoresTotal,
@@ -211,10 +213,10 @@ const StatusBar: React.FC<StatusBarProps> = ({
                 value={
                   <Flex direction="column" gap="0">
                     <Text size="2" className="leading-snug font-medium">
-                      ↑ {formatTrafficGB(uploadTotal)}
+                      ↑ {formatTraffic(uploadTotal, trafficUnit)}
                     </Text>
                     <Text size="2" className="leading-snug font-medium">
-                      ↓ {formatTrafficGB(downloadTotal)}
+                      ↓ {formatTraffic(downloadTotal, trafficUnit)}
                     </Text>
                   </Flex>
                 }

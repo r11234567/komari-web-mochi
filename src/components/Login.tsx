@@ -12,6 +12,8 @@ import { TablerSettings } from "./Icones/Tabler";
 import { AccountProvider, useAccount } from "@/contexts/AccountContext";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import { useNativePasswordLogin } from "@/hooks/useNativePasswordLogin";
+import { usePasskeyStatus } from "@/hooks/usePasskeyStatus";
+import { loginWithPasskey } from "@/utils/nativePasskey";
 import PasswordCredentialStep from "@/components/PasswordCredentialStep";
 import {
   clearConsolePasskeyIntent,
@@ -31,6 +33,7 @@ type LoginFormProps = {
   onLoginSuccess?: () => void;
   oauthReturnTo?: string;
   passwordMode?: "inline";
+  nativePasskey?: boolean;
   onPasswordLoginStart?: () => void;
   onOAuthLoginStart?: () => void;
   onPasskeyLoginStart?: () => void;
@@ -44,6 +47,7 @@ export const LoginForm = ({
   onLoginSuccess,
   oauthReturnTo,
   passwordMode = "inline",
+  nativePasskey: nativePasskeyProp,
   onPasswordLoginStart,
   onOAuthLoginStart,
   onPasskeyLoginStart,
@@ -54,13 +58,37 @@ export const LoginForm = ({
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [errorMsg, setErrorMsg] = React.useState("");
-  const login = useNativePasswordLogin(async () => {
+  const onAuthenticated = async () => {
     await refresh();
     if (onLoginSuccess) onLoginSuccess();
-    else window.location.assign("/admin");
-  }, passwordMode);
-  const isLoading = login.busy;
-  const fieldId = React.useId().replace(/:/g, "");
+    else window.location.assign("/admin/dashboard");
+  };
+  const login = useNativePasswordLogin(onAuthenticated, passwordMode);
+  const nativePasskey = usePasskeyStatus(nativePasskeyProp);
+  const pendingPasskey = React.useRef<AbortController | null>(null);
+  const [passkeyBusy, setPasskeyBusy] = React.useState(false);
+  React.useEffect(() => () => pendingPasskey.current?.abort(), []);
+  async function startPasskey() {
+    if (pendingPasskey.current) return;
+    onPasskeyLoginStart?.();
+    const abort = new AbortController();
+    pendingPasskey.current = abort;
+    setPasskeyBusy(true);
+    setErrorMsg("");
+    try {
+      await loginWithPasskey(username.trim(), abort.signal);
+      if (!abort.signal.aborted) await onAuthenticated();
+    } catch (error) {
+      if (!abort.signal.aborted) {
+        setErrorMsg(error instanceof Error ? error.message : "Passkey login failed");
+      }
+    } finally {
+      pendingPasskey.current = null;
+      if (!abort.signal.aborted) setPasskeyBusy(false);
+    }
+  }
+  const isLoading = login.busy || passkeyBusy;
+  const fieldId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const passwordLoginEnabled = !publicInfo?.disable_password_login;
   const isFormValid =
     passwordLoginEnabled && username.trim() !== "" && password.trim() !== "";
@@ -79,44 +107,36 @@ export const LoginForm = ({
   return (
     <form
       className={`km-login-form${login.pending ? " km-password-factor-pending" : ""}`}
-      onClickCapture={(event) => {
-        const target = event.target;
-        if (target instanceof Element && target.closest(".km-passkey-login")) {
-          if (login.pending) {
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-          }
-          onPasskeyLoginStart?.();
-        }
-      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (!isLoading) {
           if (login.pending) void (login.challenge ? login.verify() : login.beginFactor());
           else if (isFormValid) void handleLogin();
+          else if (!passwordLoginEnabled && nativePasskey) void startPasskey();
         }
       }}
     >
       <Flex direction="column" gap="3">
+        {(passwordLoginEnabled || nativePasskey) && (
+          <label hidden={login.pending}>
+            <Text as="div" size="2" mb="1" weight="bold">
+              {t("login.username")}
+            </Text>
+            <TextField.Root
+              className="km-login-input"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              id={`login-username-${fieldId}`}
+              name="username"
+              autoComplete="username"
+              placeholder="admin"
+              disabled={isLoading}
+              autoFocus
+            />
+          </label>
+        )}
         {passwordLoginEnabled && (
           <>
-            <label hidden={login.pending}>
-              <Text as="div" size="2" mb="1" weight="bold">
-                {t("login.username")}
-              </Text>
-              <TextField.Root
-                className="km-login-input"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                id={`login-username-${fieldId}`}
-                name="username"
-                autoComplete="username"
-                placeholder="admin"
-                disabled={isLoading}
-                autoFocus
-              />
-            </label>
             <label hidden={login.pending}>
               <Text as="div" size="2" mb="1" weight="bold">
                 {t("login.password")}
@@ -153,12 +173,31 @@ export const LoginForm = ({
               <Button
                 type="submit"
                 disabled={isLoading || !isFormValid}
-                style={{ opacity: isLoading || !isFormValid ? 0.6 : 1 }}
+                style={{
+                  opacity: isLoading || !isFormValid ? 0.65 : 1,
+                  color: "var(--accent-contrast, #ffffff)",
+                }}
               >
                 {isLoading ? t("loading") : t("login.continue", { defaultValue: "Continue" })}
               </Button>
             )}
           </>
+        )}
+        {nativePasskey && !login.pending && (
+          <Button
+            type="button"
+            variant="soft"
+            className="km-passkey-login"
+            disabled={isLoading}
+            onClick={() => void startPasskey()}
+          >
+            {t("login.passkey", { defaultValue: "Sign in with a passkey" })}
+          </Button>
+        )}
+        {!passwordLoginEnabled && errorMsg && (
+          <Text as="div" size="2" role="alert" color="red">
+            {errorMsg}
+          </Text>
         )}
         {!login.pending && publicInfo?.oauth_enable && (
           <Button
@@ -198,7 +237,8 @@ const LoginDialogContent = ({
   const [t] = useTranslation();
   const [open, setOpen] = React.useState(autoOpen);
   const passwordLoginEnabled = !publicInfo?.disable_password_login;
-  const onlyOAuthLogin = !!publicInfo?.oauth_enable && !passwordLoginEnabled;
+  const nativePasskey = usePasskeyStatus();
+  const onlyOAuthLogin = nativePasskey === false && !!publicInfo?.oauth_enable && !passwordLoginEnabled;
 
   React.useEffect(() => {
     if (autoOpen) {

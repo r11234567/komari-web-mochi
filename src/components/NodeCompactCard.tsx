@@ -1,5 +1,4 @@
-import { formatTrafficGB } from "@/utils/trafficDisplay";
-import { formatTrafficResetTime } from "@/utils/trafficDisplay";
+import { formatTraffic, formatTrafficResetTime, trafficUnitFromLimitBytes } from "@/utils/trafficDisplay";
 import React, { useState, useMemo, type CSSProperties } from 'react';
 import { Flex, Text, Card, IconButton, Badge } from '@radix-ui/themes';
 import { ChevronDown, ChevronUp, Cpu, MemoryStick, HardDrive, ArrowDownUp, Activity, Gauge, Layers } from 'lucide-react';
@@ -84,6 +83,7 @@ const NodeCompactCard: React.FC<NodeCompactCardProps> = ({ basic, live, online, 
     live?.gpu && (live.gpu.count > 0 || live.gpu.average_usage !== undefined)
   );
   const gpuUsage = live?.gpu?.average_usage ?? 0;
+  const trafficUnit = trafficUnitFromLimitBytes(basic.traffic_limit);
   const trafficResetCountdown = formatTrafficResetTime(basic.traffic_next_reset, t);
 
   const trafficInfo = (basic.traffic_limit && basic.traffic_limit > 0 && basic.traffic_limit_type) ? {
@@ -188,14 +188,14 @@ const NodeCompactCard: React.FC<NodeCompactCardProps> = ({ basic, live, online, 
                 </Text>
               </Flex>
               {trafficInfo && (
-                <Flex align="center" gap="1" title={`Traffic: ${formatTrafficGB(trafficInfo.usage)} / ${formatTrafficGB(trafficInfo.limit)} (${trafficInfo.percentage.toFixed(1)}%)${trafficResetCountdown ? ` [${trafficResetCountdown}]` : ''}`} style={{ flexShrink: 0 }}>
+                <Flex align="center" gap="1" title={`Traffic: ${formatTraffic(trafficInfo.usage, trafficUnit)} / ${formatTraffic(trafficInfo.limit, trafficUnit)} (${trafficInfo.percentage.toFixed(1)}%)${trafficResetCountdown ? ` [${trafficResetCountdown}]` : ''}`} style={{ flexShrink: 0 }}>
                   <Gauge size={12} />
                   <Text size="1" style={{ whiteSpace: 'nowrap' }}>
                     <span>
                       {isMobile ? trafficInfo.percentage.toFixed(0) : trafficInfo.percentage.toFixed(1)}%
                     </span>
                     <span style={{ marginLeft: '4px' }}>
-                      {formatTrafficGB(trafficInfo.usage, isMobile)}/{formatTrafficGB(trafficInfo.limit, isMobile)}
+                      {formatTraffic(trafficInfo.usage, trafficUnit, isMobile)}/{formatTraffic(trafficInfo.limit, trafficUnit, isMobile)}
                     </span>
                     {trafficResetCountdown && (
                       <span className="ml-1 text-[10px] text-accent-10 font-mono font-medium">
@@ -392,10 +392,10 @@ const NodeCompactCard: React.FC<NodeCompactCardProps> = ({ basic, live, online, 
                       <Text size="1" color="gray">Total:</Text>
                       <Flex direction="column" align="end" gap="0">
                         <Text size="1" style={{ lineHeight: '1.2' }}>
-                          ↓{formatTrafficGB(live?.network?.totalDown ?? 0, isMobile)}
+                          ↓{formatTraffic(live?.network?.totalDown ?? 0, trafficUnit, isMobile)}
                         </Text>
                         <Text size="1" style={{ lineHeight: '1.2' }}>
-                          ↑{formatTrafficGB(live?.network?.totalUp ?? 0, isMobile)}
+                          ↑{formatTraffic(live?.network?.totalUp ?? 0, trafficUnit, isMobile)}
                         </Text>
                       </Flex>
                     </Flex>

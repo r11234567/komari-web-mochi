@@ -2,8 +2,7 @@ import React, { useState } from "react";
 import { Card, Flex, Text, Badge, SegmentedControl, Tooltip } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import { formatBytes, formatUptime } from "./Node";
-import { formatTrafficGB } from "@/utils/trafficDisplay";
-import { formatTrafficResetTime } from "@/utils/trafficDisplay";
+import { formatTraffic, formatTrafficResetTime, trafficUnitFromLimitBytes } from "@/utils/trafficDisplay";
 import { getTrafficStats } from "@/utils";
 import {
   Activity,
@@ -66,6 +65,7 @@ export const DesktopDetailsCard: React.FC<DesktopDetailsCardProps> = ({
       )
     : { percentage: 0, usage: 0 };
   const hasTrafficLimit = Number(node.traffic_limit) > 0 && Boolean(node.traffic_limit_type);
+  const trafficUnit = trafficUnitFromLimitBytes(node.traffic_limit);
   const trafficResetCountdown = formatTrafficResetTime(node.traffic_next_reset, t);
 
   const getTrafficTypeDisplay = (type?: string) => {
@@ -176,7 +176,7 @@ export const DesktopDetailsCard: React.FC<DesktopDetailsCardProps> = ({
                   </Text>
                 )}
                 <Text size="2" color="gray">
-                  {formatTrafficGB(trafficStats.usage)} / {formatTrafficGB(node.traffic_limit || 0)} ({trafficStats.percentage.toFixed(1)}%)
+                  {formatTraffic(trafficStats.usage, trafficUnit)} / {formatTraffic(node.traffic_limit || 0, trafficUnit)} ({trafficStats.percentage.toFixed(1)}%)
                 </Text>
               </Flex>
             </Flex>
@@ -256,7 +256,7 @@ export const DesktopDetailsCard: React.FC<DesktopDetailsCardProps> = ({
           <InfoRow
             icon={<Network size={14} />}
             label={t("nodeCard.totalTraffic")}
-            value={`↑ ${formatTrafficGB(liveData?.network.totalUp || 0)} ↓ ${formatTrafficGB(liveData?.network.totalDown || 0)}`}
+            value={`↑ ${formatTraffic(liveData?.network.totalUp || 0, trafficUnit)} ↓ ${formatTraffic(liveData?.network.totalDown || 0, trafficUnit)}`}
           />
           {hasTrafficLimit && trafficResetCountdown && (
             <InfoRow
@@ -333,13 +333,13 @@ export const DesktopDetailsCard: React.FC<DesktopDetailsCardProps> = ({
           <InfoRow
             icon={<Network size={14} />}
             label={t("nodeCard.totalTraffic")}
-            value={`↑ ${formatTrafficGB(liveData?.network.totalUp || 0)} ↓ ${formatTrafficGB(liveData?.network.totalDown || 0)}`}
+            value={`↑ ${formatTraffic(liveData?.network.totalUp || 0, trafficUnit)} ↓ ${formatTraffic(liveData?.network.totalDown || 0, trafficUnit)}`}
           />
           {hasTrafficLimit && (
             <InfoRow
               icon={<Activity size={14} />}
               label={t("nodeCard.trafficLimit")}
-              value={`${getTrafficTypeDisplay(node.traffic_limit_type)} ${formatTrafficGB(trafficStats.usage)} / ${formatTrafficGB(node.traffic_limit || 0)} (${trafficStats.percentage.toFixed(1)}%)`}
+              value={`${getTrafficTypeDisplay(node.traffic_limit_type)} ${formatTraffic(trafficStats.usage, trafficUnit)} / ${formatTraffic(node.traffic_limit || 0, trafficUnit)} (${trafficStats.percentage.toFixed(1)}%)`}
             />
           )}
           {hasTrafficLimit && trafficResetCountdown && (
