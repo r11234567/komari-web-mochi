@@ -4,6 +4,7 @@ import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { BrowserService, AgentStatus } from "@komari/proto/komari/browser/v1/browser_pb";
 import { MetricsService } from "@komari/proto/komari/metrics/v1/metrics_pb";
 import { PasswordLoginService } from "@komari/proto/komari/credential/v1/credential_pb";
+import { PasskeyLoginService } from "@komari/proto/komari/credential/v1/passkey_pb";
 import type { AgentReport } from "@komari/proto/komari/report/v1/report_pb";
 import type { PublicInfo } from "@/contexts/PublicInfoContext";
 import type { NodeBasicInfo } from "@/contexts/NodeListContext";
@@ -21,7 +22,8 @@ const transport = createConnectTransport({
 const browser = createClient(BrowserService, transport);
 const metrics = createClient(MetricsService, transport);
 const passwordLogin = createClient(PasswordLoginService, transport);
-export { passwordLogin };
+const passkeyLogin = createClient(PasskeyLoginService, transport);
+export { passwordLogin, passkeyLogin };
 const options = (signal?: AbortSignal, timeoutMs = 30_000) => ({ signal, timeoutMs });
 const number = (value: bigint | undefined) => Number(value ?? 0n);
 const iso = (value: Parameters<typeof timestampDate>[0] | undefined) =>

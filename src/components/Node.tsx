@@ -1,4 +1,4 @@
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic, trafficUnitFromLimitBytes } from "@/utils/trafficDisplay";
 import { formatTrafficResetTime } from "@/utils/trafficDisplay";
 import {
   Card,
@@ -79,10 +79,11 @@ const Node = ({ basic, live, online }: NodeProps) => {
     ? (liveData.disk.used / basic.disk_total) * 100
     : 0;
 
+  const trafficUnit = trafficUnitFromLimitBytes(basic.traffic_limit);
   const uploadSpeed = formatBytes(liveData.network.up);
   const downloadSpeed = formatBytes(liveData.network.down);
-  const totalUpload = formatTrafficGB(liveData.network.totalUp);
-  const totalDownload = formatTrafficGB(liveData.network.totalDown);
+  const totalUpload = formatTraffic(liveData.network.totalUp, trafficUnit);
+  const totalDownload = formatTraffic(liveData.network.totalDown, trafficUnit);
   const trafficResetCountdown = formatTrafficResetTime(basic.traffic_next_reset, t);
   const hasGpu = Boolean(
     liveData.gpu && (liveData.gpu.count > 0 || liveData.gpu.average_usage !== undefined)
@@ -242,11 +243,11 @@ const Node = ({ basic, live, online }: NodeProps) => {
                       {trafficResetCountdown && ` (${trafficResetCountdown})`}
                     </Text>
                     <Text size="1" color="gray" style={{ marginTop: "-4px", textAlign: "right" }}>
-                      {formatTrafficGB(getTrafficUsage(
+                      {formatTraffic(getTrafficUsage(
                         liveData.network.totalUp,
                         liveData.network.totalDown,
                         basic.traffic_limit_type
-                      ))} / {formatTrafficGB(basic.traffic_limit || 0)}
+                      ), trafficUnit)} / {formatTraffic(basic.traffic_limit || 0, trafficUnit)}
                     </Text>
                   </Flex>
                   <Flex justify="end">
@@ -261,11 +262,11 @@ const Node = ({ basic, live, online }: NodeProps) => {
                   color="gray"
                   style={{ marginTop: "-4px" }}
                 >
-                  ({formatTrafficGB(getTrafficUsage(
+                  ({formatTraffic(getTrafficUsage(
                     liveData.network.totalUp,
                     liveData.network.totalDown,
                     basic.traffic_limit_type
-                  ))} / {formatTrafficGB(basic.traffic_limit || 0)}) • ↑ {totalUpload} ↓ {totalDownload}
+                  ), trafficUnit)} / {formatTraffic(basic.traffic_limit || 0, trafficUnit)}) • ↑ {totalUpload} ↓ {totalDownload}
                   {trafficResetCountdown && ` • ${trafficResetCountdown}`}
                 </Text>
               )}

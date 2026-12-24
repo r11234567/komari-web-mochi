@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import NodeDisplay from "../components/NodeDisplay";
 import { useLiveData } from "../contexts/LiveDataContext";
+import { resolveAggregateTrafficUnit } from "@/utils/trafficDisplay";
 import { useNodeList } from "@/contexts/NodeListContext";
 import Loading from "@/components/loading";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
@@ -95,6 +96,12 @@ const Index = () => {
       publicInfo?.theme_settings?.dashboardMaxWidth
     );
 
+    const onlineIds = new Set(live_data?.data?.online ?? []);
+    const trafficUnit = resolveAggregateTrafficUnit(
+      (nodeList ?? [])
+        .filter((node) => onlineIds.has(node.uuid))
+        .map((node) => node.traffic_limit)
+    );
     return (
       <>
         <Callouts />
@@ -106,6 +113,7 @@ const Index = () => {
             regionCount={regionCount}
             uploadTotal={uploadTotal}
             downloadTotal={downloadTotal}
+            trafficUnit={trafficUnit}
             uploadSpeed={uploadSpeed}
             downloadSpeed={downloadSpeed}
             cpuCoresTotal={cpuCoresTotal}

@@ -1,4 +1,4 @@
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic, resolveAggregateTrafficUnit } from "@/utils/trafficDisplay";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Flex, Card, Switch, Button, Text, SegmentedControl, Box } from "@radix-ui/themes";
@@ -156,7 +156,7 @@ const formatMetricValue = (value: number, metric: MetricType): string => {
   }
   
   if (metric === "net_total_up" || metric === "net_total_down" || metric === "net_bandwidth") {
-    return formatTrafficGB(value);
+    return formatTraffic(value);
   }
   
   if (metric === "traffic_limit") {
@@ -199,6 +199,10 @@ const TaskDisplay: React.FC<TaskDisplayProps> = ({ nodes, liveData }) => {
     return nodeColorSchemes[nodeIndex % nodeColorSchemes.length];
   }, [nodes]);
   
+  const trafficUnit = useMemo(
+    () => resolveAggregateTrafficUnit(nodes.map((node) => node.traffic_limit)),
+    [nodes],
+  );
   // Y-axis formatter based on metric type
   const getYAxisFormatter = () => {
     if (taskMode === "ping") {
@@ -222,7 +226,7 @@ const TaskDisplay: React.FC<TaskDisplayProps> = ({ nodes, liveData }) => {
       return (value: number) => `${value}%`;
     } else if (allNetwork) {
       const hasRates = selectedMetrics.some(m => ['net_in', 'net_out', 'net_total'].includes(m));
-      return (value: number) => hasRates ? formatBytes(value, true) + '/s' : formatTrafficGB(value, true);
+      return (value: number) => hasRates ? formatBytes(value, true) + '/s' : formatTraffic(value, trafficUnit, true);
     } else if (selectedMetrics.includes('temp')) {
       return (value: number) => `${value}°C`;
     } else if (selectedMetrics.includes('load')) {
